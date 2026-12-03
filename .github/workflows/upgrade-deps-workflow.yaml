@@ -2,20 +2,20 @@
 name: Upgrade Dependencies
 
 # Runs self-hosted Renovate against this repo, with the settings in
-# renovate.json. Renovate only opens new PRs before 9am on Mondays (Melbourne
-# time). The other runs keep its PRs rebased and act on the dependency
-# dashboard, so an update approved there is opened by the next run, or
-# straight away by running this workflow by hand.
+# renovate.json. It runs once a day, but only opens new PRs before 10am on
+# Fridays (Melbourne time). The other runs keep its PRs rebased and act on the
+# dependency dashboard, so an update approved there is opened by the next run,
+# or straight away by running this workflow by hand.
 #
 # RENOVATE_TOKEN is a token with read and write access to contents, pull
 # requests, issues and workflows. It can't be the workflow's GITHUB_TOKEN:
 # PRs opened with that don't run CI.
 on:
   schedule:
-    # Mondays 7am or 8am in Melbourne, inside renovate.json's schedule
-    - cron: '0 21 * * 0'
-    # Weekdays, 10am or 11am to 4pm or 5pm in Melbourne
-    - cron: '0 0,3,6 * * 1-5'
+    # Weekdays 7am or 8am in Melbourne (21:00 UTC the day before). The Friday
+    # run is the one inside renovate.json's schedule, with time to spare for
+    # GitHub's delays in starting scheduled runs
+    - cron: '0 21 * * 0-4'
   workflow_dispatch:
     inputs:
       dry-run:

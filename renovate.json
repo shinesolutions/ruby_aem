@@ -1,9 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Dependency updates for ruby_aem, run by .github/workflows/renovate-workflow.yaml. PRs aren't merged automatically, and merging one doesn't release: releases are made with the Release workflows. Security updates are left to Dependabot.",
+  "description": "Dependency updates for ruby_aem, run by .github/workflows/upgrade-deps-workflow.yaml. PRs aren't merged automatically, and merging one doesn't release: releases are made with the Release workflows. Security updates are left to Dependabot.",
   "extends": ["config:recommended", "customManagers:githubActionsVersions"],
   "timezone": "Australia/Melbourne",
-  "schedule": ["before 9am on monday"],
+  "schedule": ["before 10am on friday"],
   "prHourlyLimit": 0,
   "prConcurrentLimit": 10,
   "minimumReleaseAge": "3 days",

@@ -15,7 +15,7 @@ jobs:
         with:
           set-safe-directory: ${{ github.workspace }}
           ref: main
-      - uses: rubygems/configure-rubygems-credentials@v2.1.0
+      - uses: rubygems/configure-rubygems-credentials@v2.2.0
       - uses: cliffano/command-docker-action@v2.1.0
         with:
           image: shinesolutions/aem-platform-buildenv:6.7.0

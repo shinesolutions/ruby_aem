@@ -9,7 +9,7 @@ clean:
 	rm -f ruby_aem-*.gem
 
 deps:
-	gem install bundler --version=4.0.22
+	gem install bundler --version=4.1.1
 	rm -rf .bundle
 	bundle install
 

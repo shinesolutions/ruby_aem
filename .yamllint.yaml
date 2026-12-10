@@ -8,3 +8,7 @@ rules:
   # truthy values only, not keys
   truthy:
     check-keys: false
+  # Actions are pinned to commit SHAs with a version comment, which makes
+  # their `uses:` lines longer than the default 80 characters
+  line-length:
+    max: 120

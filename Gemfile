@@ -2,11 +2,11 @@ source 'https://rubygems.org'
 
 gem 'openssl', '4.0.2'
 gem 'retries', '0.0.5'
-gem 'rexml', '3.4.4'
+gem 'rexml', '3.4.6'
 gem 'swagger_aem', '4.1.0'
 gem 'swagger_aem_osgi', '2.1.0'
 
 gem 'rspec', '3.13.2', require: false
-gem 'rubocop', '1.91.0', require: false
+gem 'rubocop', '1.93.0', require: false
 gem 'simplecov', '1.3.2', require: false, group: :test
-gem 'yard', '0.9.45', require: false
+gem 'yard', '0.9.46', require: false

@@ -1,0 +1,102 @@
+---
+name: Dependency Bot Merge
+
+# Merges the dependency bot PRs that are safe to merge without a review (see
+# .github/scripts/deps-bot.sh and deps-bot-guard-workflow.yaml) once all their
+# checks pass. A PR that is behind main gets a "@dependabot rebase" comment
+# instead. Everything else waits for a person.
+#
+# It merges as the organisation's dependency bot GitHub App. Before turning it
+# on, main needs two rulesets, because a bypass skips every rule of a ruleset:
+# - one with the review rules, with the App as its only bypass actor, in
+#   "For pull requests only" mode, so the App can't push to main directly;
+# - one without any bypass, with the required checks build, guard and
+#   dependency-review (source: GitHub Actions), "Require approval of the most
+#   recent reviewable push", and the force-push and deletion blocks.
+# The App has no Workflows permission, so it can't merge changes to workflow
+# files, including this one and the guard. Its key is only available to the
+# deps-bot environment, which only main can use:
+# - variable DEPS_BOT_CLIENT_ID: the App's client ID
+# - secret DEPS_BOT_APP_KEY: the App's private key
+# Without the key, or until the repository variable AUTOMERGE_ENABLED is
+# 'true', it runs as a dry run: it lists what it would merge and changes
+# nothing.
+#
+# When someone approves a bot PR whose guard failed, the guard is re-run, so
+# that the PR can be merged.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  schedule:
+    # Twice a day on weekdays, 9am and 2pm in Melbourne (8am and 1pm in
+    # winter), for PRs whose checks finished without a CI run completing
+    # afterwards (e.g. a re-run guard). Run more often if PRs wait too long
+    - cron: '0 22 * * 0-4'
+    - cron: '0 3 * * 1-5'
+  pull_request_review:
+    types: [submitted]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deps-bot-merge-${{ github.event_name == 'pull_request_review' && github.event.pull_request.number || 'merge' }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.event_name != 'pull_request_review' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: deps-bot
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get a token for the dependency bot App
+        id: app-token
+        if: vars.DEPS_BOT_CLIENT_ID != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.DEPS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.DEPS_BOT_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-checks: read
+          permission-statuses: read
+      - name: Merge the dependency bot PRs that are ready
+        run: .github/scripts/deps-bot.sh merge
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          DEPS_BOT_DRY_RUN: >-
+            ${{ (vars.AUTOMERGE_ENABLED == 'true' && steps.app-token.outputs.token != '') && 'false' || 'true' }}
+
+  # pull_request_review runs the PR's copy of this file and the script, so this
+  # job must never get secrets, the deps-bot environment or more permissions
+  rerun-guard:
+    if: >-
+      github.event_name == 'pull_request_review' &&
+      github.event.review.state == 'approved' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Re-run the guard of the approved PR
+        run: .github/scripts/deps-bot.sh rerun-guard "$PR_NUMBER"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}

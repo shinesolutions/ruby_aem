@@ -17,13 +17,18 @@
 #   GitHub (web-flow) and verified. Author names alone prove nothing, anyone can write them;
 # - it only changes files matching DEPS_BOT_ALLOWED_FILES, and only version numbers in the
 #   Gemfile and gemspec, with no new gem sources in Gemfile.lock;
+# - no gem gets a major update or a downgrade, judged by comparing the old and new versions
+#   in the diff of the Gemfile, the gemspec and Gemfile.lock, so that a gem the lockfile
+#   pulls along counts too. 0.x versions count a minor change as major, as semver does.
+#   Versions that can't be compared need a review;
 # - Dependabot's commit message lists its updates, none of them a major one.
 #
 # Known limits:
 # - Gemfile.lock may gain new gems, e.g. new dependencies of an updated gem, as Dependabot
 #   adds them legitimately. Only new gem sources are refused; the dependency-review check
 #   fails versions with known vulnerabilities.
-# - Who pushed to the PR's branch isn't checked, only who created its commits.
+# - Who pushed to the PR's branch isn't checked, only who created its commits. Re-pushed
+#   older bot commits are mostly caught as downgrades, or as behind main when merging.
 #
 # Required checks only count when GitHub Actions ran them, so a check of the same name from
 # another app can't stand in for them.
@@ -66,6 +71,52 @@ normalise_versions() {
   sed -E "s/(['\"])([~><=!]+ *)?[0-9]+(\.[0-9A-Za-z]+)*(['\"])/\1\2V\4/g"
 }
 
+# Reads a diff on stdin and prints "<gem> <version>" for each version on its lines starting
+# with $2 ("-" for old, "+" for new) in file $1. In the Gemfile and gemspec, a gem with
+# several requirements gets one entry per requirement (<gem>#1, <gem>#2, ...). In
+# Gemfile.lock, only the resolved versions count ("    rexml (3.4.4)"), with the platform
+# kept in the name, e.g. nokogiri-x86_64-linux
+gem_versions() {
+  local file=$1 sign=$2 name rest version index
+  if [[ "$file" == "Gemfile.lock" ]]; then
+    { grep -E "^[$sign]" || true; } | cut -c2- |
+      sed -nE 's/^    ([A-Za-z0-9_.-]+) \(([0-9][^)]*)\)$/\1 \2/p' |
+      awk '{ base = $2; sub(/-.*/, "", base); print $1 substr($2, length(base) + 1), base }'
+  else
+    { grep -E "^[$sign]" || true; } | cut -c2- |
+      sed -nE "s/^ *(gem|[a-z]+\.add_[a-z_]*dependency) ['\"]([^'\"]+)['\"](.*)$/\2 \3/p" |
+      while read -r name rest; do
+        index=0
+        for version in $(grep -oE "['\"][~><=! ]*[0-9][0-9A-Za-z.]*['\"]" <<< "$rest" | tr -d "'\"~><=! "); do
+          index=$((index + 1))
+          echo "$name#$index $version"
+        done
+      done
+  fi
+}
+
+# Reads "<gem> <old> <new>" lines and prints the major updates and downgrades among them
+version_changes_needing_review() {
+  local name old new old_major old_minor new_major new_minor lower
+  while read -r name old new; do
+    [[ "$old" != "$new" ]] || continue
+    name=${name%#*}
+    IFS=. read -r old_major old_minor _ <<< "$old"
+    IFS=. read -r new_major new_minor _ <<< "$new"
+    if ! [[ "$old_major" =~ ^[0-9]+$ && "$new_major" =~ ^[0-9]+$ ]]; then
+      echo "can't compare the versions of $name ($old, $new)"
+      continue
+    fi
+    lower=$(printf '%s\n%s\n' "$old" "$new" | sort -V | head -n 1)
+    if [[ "$lower" == "$new" ]]; then
+      echo "downgrades $name from $old to $new"
+    elif [[ "$old_major" != "$new_major" ]] ||
+         [[ "$old_major" == "0" && "${old_minor:-0}" != "${new_minor:-0}" ]]; then
+      echo "major update of $name from $old to $new"
+    fi
+  done
+}
+
 # Prints the reasons a bot PR isn't safe to merge without a review; prints nothing if it is
 reasons_not_safe() {
   local pr=$1 author branch head_repo head_sha state draft
@@ -97,7 +148,7 @@ reasons_not_safe() {
   [[ -n "$update_types" ]] || echo "commit message doesn't list the update types"
   if grep -qx 'major' <<< "$update_types"; then echo "includes a major update"; fi
 
-  local file status patch removed added files=0
+  local file status patch removed added files=0 old_versions="" new_versions=""
   while IFS=$'\t' read -r file status; do
     files=$((files + 1))
     if ! [[ "$file" =~ $ALLOWED_FILES ]]; then
@@ -111,6 +162,8 @@ reasons_not_safe() {
       echo "$file has no diff to check (too large?)"
       continue
     fi
+    old_versions+=$(gem_versions "$file" - <<< "$patch" | sed "s|^|$file:|")$'\n'
+    new_versions+=$(gem_versions "$file" + <<< "$patch" | sed "s|^|$file:|")$'\n'
     if [[ "$file" == "Gemfile.lock" ]]; then
       if grep -qE '^\+ *(remote|revision|ref|branch|tag|glob|submodules):|^\+(GIT|PATH|PLUGIN SOURCE)$' <<< "$patch"; then
         echo "Gemfile.lock adds a gem source (remote, git or path)"
@@ -122,6 +175,11 @@ reasons_not_safe() {
     fi
   done < <(gh api --paginate "repos/$REPO/pulls/$pr/files" --jq '.[] | [.filename, .status] | @tsv')
   [[ "$files" -gt 0 ]] || echo "PR changes no files (or they couldn't be read)"
+
+  # Pairs each gem's old and new version; gems only added or only removed have no pair
+  LC_ALL=C join <(grep -v '^$' <<< "$old_versions" | LC_ALL=C sort -k1,1 || true) \
+       <(grep -v '^$' <<< "$new_versions" | LC_ALL=C sort -k1,1 || true) |
+    sed -E 's|^[^:]+:||' | version_changes_needing_review
 }
 
 # Logins of people with write access who approved the PR at its current head commit.

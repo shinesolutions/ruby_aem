@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Add CodeQL code scanning workflow and README badge
 - Add self-hosted Renovate (upgrade-deps-workflow.yaml, renovate.json), which runs once a day on weekdays and opens dependency update PRs before 10am on Fridays (Melbourne time) for the Gemfile, the GitHub Actions, the AEM Platform BuildEnv image, the bundler version and Renovate itself. Security updates stay with Dependabot. PRs aren't merged automatically
+- Add automatic merging of Dependabot's gem PRs (deps-bot-merge-workflow.yaml), as the organisation's dependency bot GitHub App, once all checks pass. Only patch and minor updates whose commits were all created and verified by GitHub for Dependabot, and that only change gem versions in Gemfile, Gemfile.lock and the gemspec, merge without a review; the "guard" check (deps-bot-guard-workflow.yaml) fails the other bot PRs, including GitHub Actions updates, until they are approved. Runs as a dry run until the App's key is set up and AUTOMERGE_ENABLED is true
+- Add the "dependency-review" check (dependency-review-workflow.yaml), which fails PRs that add a dependency version with a known vulnerability
 
 ### Changed
 - Loosen the gemspec's runtime dependencies to ranges (retries `~> 0.0.5`, rexml `~> 3.4` and at least 3.4.4, swagger_aem `~> 4.1`, swagger_aem_osgi `~> 2.1`), so projects using ruby_aem can get their patch and minor updates without a new ruby_aem release. The Gemfile and Gemfile.lock keep the exact versions CI tests with

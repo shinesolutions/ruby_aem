@@ -1,0 +1,20 @@
+---
+name: Dependency Review
+
+# The "dependency-review" check, required on every PR: fails when a PR adds a
+# dependency version with a known vulnerability, e.g. a lockfile change that
+# downgrades a gem to a vulnerable version. Together with the guard it lets
+# dependency bot PRs merge without a review.
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec  # v5.0.1

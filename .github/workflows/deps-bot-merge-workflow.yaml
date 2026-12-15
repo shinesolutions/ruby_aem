@@ -6,11 +6,16 @@ name: Dependency Bot Merge
 # checks pass. A PR that is behind main gets a "@dependabot rebase" comment
 # instead. Everything else waits for a person.
 #
-# It merges as the organisation's dependency bot GitHub App, which may bypass
-# the review rule (not the required checks) of the main branch ruleset. The App
-# has no Workflows permission, so it can't merge changes to workflow files,
-# including this one and the guard. Its key is only available to the deps-bot
-# environment, which only main can use:
+# It merges as the organisation's dependency bot GitHub App. Before turning it
+# on, main needs two rulesets, because a bypass skips every rule of a ruleset:
+# - one with the review rules, with the App as its only bypass actor, in
+#   "For pull requests only" mode, so the App can't push to main directly;
+# - one without any bypass, with the required checks build, guard and
+#   dependency-review (source: GitHub Actions), "Require approval of the most
+#   recent reviewable push", and the force-push and deletion blocks.
+# The App has no Workflows permission, so it can't merge changes to workflow
+# files, including this one and the guard. Its key is only available to the
+# deps-bot environment, which only main can use:
 # - variable DEPS_BOT_CLIENT_ID: the App's client ID
 # - secret DEPS_BOT_APP_KEY: the App's private key
 # Without the key, or until the repository variable AUTOMERGE_ENABLED is
@@ -71,6 +76,8 @@ jobs:
           DEPS_BOT_DRY_RUN: >-
             ${{ (vars.AUTOMERGE_ENABLED == 'true' && steps.app-token.outputs.token != '') && 'false' || 'true' }}
 
+  # pull_request_review runs the PR's copy of this file and the script, so this
+  # job must never get secrets, the deps-bot environment or more permissions
   rerun-guard:
     if: >-
       github.event_name == 'pull_request_review' &&

@@ -19,6 +19,15 @@
 #   Gemfile and gemspec, with no new gem sources in Gemfile.lock;
 # - Dependabot's commit message lists its updates, none of them a major one.
 #
+# Known limits:
+# - Gemfile.lock may gain new gems, e.g. new dependencies of an updated gem, as Dependabot
+#   adds them legitimately. Only new gem sources are refused; the dependency-review check
+#   fails versions with known vulnerabilities.
+# - Who pushed to the PR's branch isn't checked, only who created its commits.
+#
+# Required checks only count when GitHub Actions ran them, so a check of the same name from
+# another app can't stand in for them.
+#
 # Needs GH_TOKEN (read access to the repo's pull requests, checks and contents; merging and
 # commenting need write access) and GITHUB_REPOSITORY. Merges only when DEPS_BOT_DRY_RUN is
 # false. Uses the jq built into the gh CLI, so it needs nothing else.
@@ -115,14 +124,18 @@ reasons_not_safe() {
   [[ "$files" -gt 0 ]] || echo "PR changes no files (or they couldn't be read)"
 }
 
-# Logins of people with write access who approved the PR at its current head commit
+# Logins of people with write access who approved the PR at its current head commit.
+# Organisation membership isn't enough: in a public repo any member can approve, and
+# collaborators can have read access only
 approvers() {
-  local pr=$1 head_sha=$2
-  SHA="$head_sha" gh api --paginate "repos/$REPO/pulls/$pr/reviews" --jq '.[]
-    | select(.state == "APPROVED" and .commit_id == env.SHA
-             and (.author_association == "OWNER" or .author_association == "MEMBER"
-                  or .author_association == "COLLABORATOR"))
-    | .user.login' | sort -u
+  local pr=$1 head_sha=$2 login permission
+  while IFS= read -r login; do
+    [[ -n "$login" ]] || continue
+    # admin, write or read ("maintain" reads as write); none or an error counts as no access
+    permission=$(gh api "repos/$REPO/collaborators/$login/permission" --jq '.permission' 2> /dev/null || true)
+    if [[ "$permission" == "admin" || "$permission" == "write" ]]; then echo "$login"; fi
+  done < <(SHA="$head_sha" gh api --paginate "repos/$REPO/pulls/$pr/reviews" --jq '.[]
+    | select(.state == "APPROVED" and .commit_id == env.SHA) | .user.login' | sort -u)
 }
 
 guard() {
@@ -149,9 +162,13 @@ guard() {
 
 # Prints why the checks of a commit don't allow merging yet; prints nothing if they all passed
 checks_not_passed() {
-  local sha=$1 name status conclusion check seen=""
+  local sha=$1 name status conclusion app check seen=""
   # filter=latest (the default) gives the latest run of each check
-  while IFS=$'\t' read -r name status conclusion; do
+  while IFS=$'\t' read -r name status conclusion app; do
+    if [[ " $REQUIRED_CHECKS " == *" $name "* && "$app" != "github-actions" ]]; then
+      echo "check $name comes from $app, not from GitHub Actions"
+      continue
+    fi
     seen+="$name"$'\n'
     if [[ "$status" != "completed" ]]; then
       echo "check $name is $status"
@@ -161,7 +178,7 @@ checks_not_passed() {
       echo "required check $name: $conclusion"
     fi
   done < <(gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" \
-    --jq '.check_runs[] | [.name, .status, (.conclusion // "-")] | @tsv')
+    --jq '.check_runs[] | [.name, .status, (.conclusion // "-"), (.app.slug // "-")] | @tsv')
   for check in $REQUIRED_CHECKS; do
     grep -qx "$check" <<< "$seen" || echo "required check $check hasn't run"
   done

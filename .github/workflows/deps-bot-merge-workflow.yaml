@@ -29,9 +29,11 @@ on:
     workflows: [CI]
     types: [completed]
   schedule:
-    # Every hour on weekdays, for PRs whose checks finished without a CI run
-    # completing afterwards (e.g. a re-run guard)
-    - cron: '23 * * * 1-5'
+    # Twice a day on weekdays, 9am and 2pm in Melbourne (8am and 1pm in
+    # winter), for PRs whose checks finished without a CI run completing
+    # afterwards (e.g. a re-run guard). Run more often if PRs wait too long
+    - cron: '0 22 * * 0-4'
+    - cron: '0 3 * * 1-5'
   pull_request_review:
     types: [submitted]
   workflow_dispatch:

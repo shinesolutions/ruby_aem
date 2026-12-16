@@ -7,9 +7,15 @@ name: Upgrade Dependencies
 # dependency dashboard, so an update approved there is opened by the next run,
 # or straight away by running this workflow by hand.
 #
-# RENOVATE_TOKEN is a token with read and write access to contents, pull
-# requests, issues and workflows. It can't be the workflow's GITHUB_TOKEN:
-# PRs opened with that don't run CI.
+# It runs as the organisation's GitHub App for Renovate, with a token that
+# lasts an hour and only works on this repo. The App needs read and write
+# access to contents, pull requests, issues, workflows and commit statuses, and
+# read access to checks; the token step fails if one of these is missing. It
+# can't be the workflow's GITHUB_TOKEN: PRs opened with that don't run CI.
+# The App's details are only available to the renovate environment, which
+# only main can use:
+# - variable RENOVATE_APP_CLIENT_ID: the App's client ID
+# - secret RENOVATE_APP_KEY: the App's private key
 on:
   schedule:
     # Weekdays 7am or 8am in Melbourne (21:00 UTC the day before). The Friday
@@ -43,13 +49,38 @@ jobs:
   renovate:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    environment: renovate
     steps:
+      - name: Get a token for the GitHub App for Renovate
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_KEY }}
+          # Only what Renovate needs, even if the App is given more later
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+          permission-workflows: write
+          permission-statuses: write
+          permission-checks: read
+      # Renovate commits as the App's bot user, whose email includes its ID
+      - name: Look up the App's bot user
+        id: bot-user
+        run: |
+          login="${APP_SLUG}[bot]"
+          id="$(gh api "users/${login}" --jq .id)"
+          echo "git-author=${login} <${id}+${login}@users.noreply.github.com>" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
       # yamllint disable-line rule:line-length
       - uses: renovatebot/github-action@2804199d260ad00c1fae0e9e842888369391c776  # v46.3.10
         with:
-          token: ${{ secrets.RENOVATE_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           renovate-version: ${{ env.RENOVATEBOT_VERSION }}
         env:
+          RENOVATE_GIT_AUTHOR: ${{ steps.bot-user.outputs.git-author }}
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           # Use renovate.json, and do nothing if it's removed
           RENOVATE_ONBOARDING: 'false'

@@ -12,7 +12,7 @@
   "vulnerabilityAlerts": {
     "enabled": false
   },
-  "gitAuthor": "Renovate Bot <85319423+shineworks@users.noreply.github.com>",
+  "platformCommit": "enabled",
   "enabledManagers": ["bundler", "github-actions", "custom.regex"],
   "customManagers": [
     {

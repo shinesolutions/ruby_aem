@@ -1,6 +1,6 @@
 source 'https://rubygems.org'
 
-gem 'openssl', '4.0.2'
+gem 'openssl', '4.1.0'
 gem 'retries', '0.0.5'
 gem 'rexml', '3.4.7'
 gem 'swagger_aem', '4.1.0'

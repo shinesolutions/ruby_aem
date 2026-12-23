@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add self-hosted Renovate (upgrade-deps-workflow.yaml, renovate.json), which runs once a day on weekdays and opens dependency update PRs before 10am on Fridays (Melbourne time) for the Gemfile, the GitHub Actions, the AEM Platform BuildEnv image, the bundler version and Renovate itself. Security updates stay with Dependabot. PRs aren't merged automatically
 
 ### Changed
+- Run Renovate as the organisation's GitHub App for Renovate instead of with the RENOVATE_TOKEN personal access token. Its token lasts an hour and only works on this repo, and Renovate's commits are now created through the GitHub API, so GitHub signs them and shows them as verified
 - Loosen the gemspec's runtime dependencies to ranges (retries `~> 0.0.5`, rexml `~> 3.4` and at least 3.4.4, swagger_aem `~> 4.1`, swagger_aem_osgi `~> 2.1`), so projects using ruby_aem can get their patch and minor updates without a new ruby_aem release. The Gemfile and Gemfile.lock keep the exact versions CI tests with
 - Upgrade AEM Platform BuildEnv to 6.7.0
 

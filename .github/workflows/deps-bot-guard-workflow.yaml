@@ -1,0 +1,38 @@
+---
+name: Dependency Bot Guard
+
+# The "guard" check, required on every PR. It decides whether a dependency bot
+# PR is safe to merge without a review (see .github/scripts/deps-bot.sh):
+# - PRs not opened by a dependency bot: passes, the usual review applies;
+# - bot PRs that only change dependency versions, with every commit created by
+#   GitHub for the bot: passes, and deps-bot-merge-workflow.yaml merges them
+#   once all checks pass;
+# - other bot PRs (GitHub Actions updates, major updates, someone else's
+#   commits, other files): fails until someone with write access approves the
+#   PR at its latest commit, then deps-bot-merge-workflow.yaml re-runs it.
+#
+# pull_request_target runs this file and the script as they are on main, never
+# the PR's copy, so a PR can't change its own guard. It doesn't check out the
+# PR's code: everything is read from the API.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  guard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the PR
+        run: .github/scripts/deps-bot.sh guard "$PR_NUMBER"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}

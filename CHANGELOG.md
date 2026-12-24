@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Add CodeQL code scanning workflow and README badge
 - Add self-hosted Renovate (upgrade-deps-workflow.yaml, renovate.json), which runs once a day on weekdays and opens dependency update PRs before 10am on Fridays (Melbourne time) for the Gemfile, the GitHub Actions, the AEM Platform BuildEnv image, the bundler version and Renovate itself. Security updates stay with Dependabot. PRs aren't merged automatically
+- Add automatic merging of Dependabot's gem PRs (deps-bot-merge-workflow.yaml), as the organisation's dependency bot GitHub App, once all checks pass. Only patch and minor updates (judged by comparing the old and new versions in the diff, so gems Gemfile.lock pulls along count too, and downgrades need a review) whose commits were all created and verified by GitHub for Dependabot, and that only change gem versions in Gemfile, Gemfile.lock and the gemspec, merge without a review; the "guard" check (deps-bot-guard-workflow.yaml) fails the other bot PRs, including GitHub Actions updates, until they are approved. Runs as a dry run until the App's key is set up and AUTOMERGE_ENABLED is true
+- Add the "dependency-review" check (dependency-review-workflow.yaml), which fails PRs that add a dependency version with a known vulnerability
 
 ### Changed
 - Run Renovate as the organisation's GitHub App for Renovate instead of with the RENOVATE_TOKEN personal access token. Its token lasts an hour and only works on this repo, and Renovate's commits are now created through the GitHub API, so GitHub signs them and shows them as verified

@@ -70,7 +70,8 @@ GEM
       prism (>= 1.7)
       racc
     ruby-progressbar (1.13.0)
-    simplecov (1.3.2)
+    simplecov (1.4.0)
+      prism (>= 1.5, < 3)
     swagger_aem (4.1.0)
       typhoeus (~> 1.0, >= 1.0.1)
     swagger_aem_osgi (2.1.0)
@@ -101,7 +102,7 @@ DEPENDENCIES
   rexml (= 3.4.7)
   rspec (= 3.13.2)
   rubocop (= 1.93.0)
-  simplecov (= 1.3.2)
+  simplecov (= 1.4.0)
   swagger_aem (= 4.1.0)
   swagger_aem_osgi (= 2.1.0)
   yard (= 0.9.46)
@@ -151,7 +152,7 @@ CHECKSUMS
   rubocop (1.93.0) sha256=cb675628d17fe21dfab42f84848040ca2785c22ee4df41c888bfc404f3e74684
   rubocop-ast (1.54.0) sha256=11f7cadec54e593e905b1bb78f2b28bdd4b8e13b34cb82fe49c876e3dd5008c1
   ruby-progressbar (1.13.0) sha256=80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33
-  simplecov (1.3.2) sha256=2a22ec1759f1b8db60881a2e038758956fc69ef93ed669be0bde0678de6d0e85
+  simplecov (1.4.0) sha256=117ba07643c5f3a26faa127ef622740c0f07c07c11c132d53fc9c26512376bf4
   swagger_aem (4.1.0) sha256=75e6a0b029a976ffd9a01b0b06cf4ceb8d79a7dbece4960ee0566e4d00beb4df
   swagger_aem_osgi (2.1.0) sha256=72cefe078d86831585c9ad137a4fed6bfafbf81946cbe33f466c75689820f944
   typhoeus (1.6.0) sha256=bacc41c23e379547e29801dc235cd1699b70b955a1ba3d32b2b877aa844c331d
